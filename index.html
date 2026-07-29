@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Get Moving — Weight & Workout Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap');
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #f7f5f0; font-family: 'Inter', Arial, sans-serif; }
+  #fallback { color: #1e2b23; font-family: monospace; padding: 20px; font-size: 14px; }
+  .display { font-family: 'Bebas Neue', 'Inter', Arial, sans-serif; letter-spacing: 0.02em; }
+  .plain-input { background: transparent; border: none; outline: none; width: 100%; color: #1e2b23; font-family: 'Inter', Arial, sans-serif; }
+  .plain-input::placeholder { color: #9a9488; }
+  select.plain-select, input.plain-select {
+    background: #fff; border: 1px solid #ddd7c8; border-radius: 8px; color: #1e2b23;
+    font-family: 'Inter', Arial, sans-serif; font-size: 13px; padding: 8px 10px; outline: none;
+  }
+  button { cursor: pointer; font-family: 'Inter', Arial, sans-serif; }
+</style>
+</head>
+<body>
+<div id="root"><div id="fallback">Loading…</div></div>
+
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+<script>
+(function () {
+  if (typeof React === "undefined" || typeof ReactDOM === "undefined") {
+    document.getElementById("root").innerHTML =
+      '<div id="fallback">Could not load React from the CDN. Check your internet connection and reload.</div>';
+    return;
+  }
+
+  var e = React.createElement;
+  var useState = React.useState;
+  var useEffect = React.useEffect;
+
+  var storage = {
+    get: function (key) { return Promise.resolve().then(function () { var v = localStorage.getItem(key); return v !== null ? { key: key, value: v } : null; }); },
+    set: function (key, value) { return Promise.resolve().then(function () { localStorage.setItem(key, value); return { key: key, value: value }; }); },
+  };
+
+  var WORKOUT_TYPES = [
+    { label: "Strength", emoji: "🏋️" },
+    { label: "Cardio", emoji: "🏃" },
+    { label: "Walk", emoji: "🚶" },
+    { label: "Cycling", emoji: "🚴" },
+    { label: "Yoga", emoji: "🧘" },
+    { label: "Swim", emoji: "🏊" },
+    { label: "Sports", emoji: "⚽" },
+    { label: "Other", emoji: "✨" },
+  ];
+
+  var GOALS = {
+    lose_weight: {
+      label: "Lose Weight",
+      emoji: "🔥",
+      schedule: [
+        { day: "Mon", focus: "Full-Body Strength", type: "Strength", duration: 40, time: "Morning, before work", exercises: ["Squats — 3 sets × 12 reps", "Push-ups — 3 sets × 10–15 reps", "Bent-over rows — 3 sets × 12 reps", "Plank — 3 sets × 30 sec"] },
+        { day: "Tue", focus: "Brisk Walk", type: "Walk", duration: 30, time: "Lunchtime or evening", exercises: ["Brisk walk — 30 minutes, steady pace (add hills if you can)"] },
+        { day: "Wed", focus: "Rest or Light Yoga", type: "Yoga", duration: 20, time: "Morning or before bed", exercises: ["Cat-cow — 10 reps", "Child's pose — 1 minute", "Forward fold — 1 minute"] },
+        { day: "Thu", focus: "Full-Body Strength", type: "Strength", duration: 40, time: "Morning, before work", exercises: ["Lunges — 3 sets × 12 reps per leg", "Dumbbell press — 3 sets × 10 reps", "Deadlifts — 3 sets × 10 reps", "Side plank — 2 sets × 20 sec per side"] },
+        { day: "Fri", focus: "Cardio Intervals", type: "Cardio", duration: 25, time: "Early evening", exercises: ["Intervals — 6–8 rounds of 1 min fast / 2 min easy"] },
+        { day: "Sat", focus: "Active Recovery Walk", type: "Walk", duration: 30, time: "Late morning", exercises: ["Easy walk — 30 minutes", "Stretch — 5 minutes afterward"] },
+        { day: "Sun", focus: "Rest", type: "Rest", duration: 0, time: "—", exercises: [] },
+      ],
+      principles: [
+        "Build meals around a palm-size portion of protein",
+        "Fill half the plate with vegetables",
+        "Favor whole grains over refined ones most of the time",
+        "Drink water before meals and go easy on sugary drinks",
+      ],
+      meals: {
+        Breakfast: ["Greek yogurt with berries and a handful of nuts", "Veggie omelet with a slice of whole-grain toast"],
+        Lunch: ["Grilled chicken salad with olive oil dressing", "Lentil soup with a side salad"],
+        Dinner: ["Baked salmon with roasted vegetables", "Stir-fried tofu and vegetables over brown rice"],
+        Snacks: ["Apple with peanut butter", "Carrot sticks with hummus"],
+      },
+    },
+    build_muscle: {
+      label: "Build Muscle",
+      emoji: "💪",
+      schedule: [
+        { day: "Mon", focus: "Upper Body Strength", type: "Strength", duration: 50, time: "Morning or early evening", exercises: ["Bench press — 4 sets × 8 reps", "Rows — 4 sets × 10 reps", "Shoulder press — 3 sets × 10 reps", "Bicep curls — 3 sets × 12 reps"] },
+        { day: "Tue", focus: "Lower Body Strength", type: "Strength", duration: 50, time: "Morning or early evening", exercises: ["Squats — 4 sets × 8 reps", "Deadlifts — 3 sets × 8 reps", "Lunges — 3 sets × 12 reps per leg", "Calf raises — 3 sets × 15 reps"] },
+        { day: "Wed", focus: "Rest or Mobility", type: "Yoga", duration: 20, time: "Morning or before bed", exercises: ["Foam rolling — 5–10 minutes", "Hip openers — 2 sets × 10 reps", "Shoulder mobility — 2 sets × 10 reps"] },
+        { day: "Thu", focus: "Push (Chest/Shoulders/Triceps)", type: "Strength", duration: 50, time: "Morning or early evening", exercises: ["Bench press — 4 sets × 8 reps", "Overhead press — 3 sets × 10 reps", "Dips — 3 sets × 10 reps", "Tricep extensions — 3 sets × 12 reps"] },
+        { day: "Fri", focus: "Pull (Back/Biceps)", type: "Strength", duration: 50, time: "Morning or early evening", exercises: ["Pull-ups — 4 sets × 6–8 reps", "Rows — 3 sets × 10 reps", "Lat pulldowns — 3 sets × 10 reps", "Bicep curls — 3 sets × 12 reps"] },
+        { day: "Sat", focus: "Legs & Core", type: "Strength", duration: 45, time: "Late morning", exercises: ["Squats — 3 sets × 10 reps", "Romanian deadlifts — 3 sets × 10 reps", "Plank — 3 sets × 45 sec", "Leg raises — 3 sets × 15 reps"] },
+        { day: "Sun", focus: "Rest", type: "Rest", duration: 0, time: "—", exercises: [] },
+      ],
+      principles: [
+        "Aim for a protein source at every meal to support muscle repair",
+        "Don't skimp on carbs around workouts — they fuel training",
+        "Prioritize sleep and recovery as much as the training itself",
+        "Eat consistently rather than skipping meals",
+      ],
+      meals: {
+        Breakfast: ["Oatmeal with protein powder and banana", "Eggs, avocado, and whole-grain toast"],
+        Lunch: ["Chicken and rice bowl with vegetables", "Turkey and cheese wrap with a side of fruit"],
+        Dinner: ["Steak or tofu with sweet potato and greens", "Salmon with quinoa and roasted broccoli"],
+        Snacks: ["Cottage cheese with pineapple", "Protein shake with a handful of almonds"],
+      },
+    },
+    endurance: {
+      label: "Endurance",
+      emoji: "🏃",
+      schedule: [
+        { day: "Mon", focus: "Easy Run", type: "Cardio", duration: 30, time: "Morning", exercises: ["Run — 30 minutes at a comfortable, conversational pace"] },
+        { day: "Tue", focus: "Strength (Core & Legs)", type: "Strength", duration: 35, time: "Evening", exercises: ["Squats — 3 sets × 15 reps", "Lunges — 3 sets × 12 reps per leg", "Plank — 3 sets × 40 sec", "Glute bridges — 3 sets × 15 reps"] },
+        { day: "Wed", focus: "Tempo Run", type: "Cardio", duration: 35, time: "Morning", exercises: ["Run — 35 minutes at a comfortably-hard, sustained pace"] },
+        { day: "Thu", focus: "Rest or Light Cycling", type: "Cycling", duration: 25, time: "Evening", exercises: ["Cycle — 25 minutes at an easy spin"] },
+        { day: "Fri", focus: "Interval Training", type: "Cardio", duration: 30, time: "Morning", exercises: ["Intervals — 8 rounds of 400m hard / 400m easy (or 1 min hard / 1 min easy)"] },
+        { day: "Sat", focus: "Long Run", type: "Cardio", duration: 60, time: "Weekend morning", exercises: ["Run — 60 minutes at a slow, steady pace"] },
+        { day: "Sun", focus: "Rest", type: "Rest", duration: 0, time: "—", exercises: [] },
+      ],
+      principles: [
+        "Lean on carbohydrates to keep energy up for longer sessions",
+        "Rehydrate with water or electrolytes during and after long efforts",
+        "Include protein after workouts to help muscles recover",
+        "Eat something light 1–2 hours before longer runs",
+      ],
+      meals: {
+        Breakfast: ["Banana and peanut butter toast", "Oatmeal with honey and berries"],
+        Lunch: ["Pasta with grilled chicken and vegetables", "Rice bowl with beans and avocado"],
+        Dinner: ["Whole-grain pasta with lean ground turkey sauce", "Grilled fish with roasted potatoes"],
+        Snacks: ["Trail mix", "Rice cakes with almond butter"],
+      },
+    },
+    general: {
+      label: "General Fitness",
+      emoji: "⭐",
+      schedule: [
+        { day: "Mon", focus: "Strength Training", type: "Strength", duration: 35, time: "Morning or after work", exercises: ["Squats — 3 sets × 12 reps", "Push-ups — 3 sets × 10–15 reps", "Rows — 3 sets × 12 reps", "Plank — 3 sets × 30 sec"] },
+        { day: "Tue", focus: "Walk or Light Cardio", type: "Walk", duration: 30, time: "Lunchtime or evening", exercises: ["Brisk walk or easy bike ride — 30 minutes"] },
+        { day: "Wed", focus: "Yoga or Stretching", type: "Yoga", duration: 25, time: "Morning or before bed", exercises: ["Sun salutations — 5 rounds", "Hip openers — 2 sets × 10 reps", "Deep breathing — 5 minutes"] },
+        { day: "Thu", focus: "Strength Training", type: "Strength", duration: 35, time: "Morning or after work", exercises: ["Lunges — 3 sets × 12 reps per leg", "Shoulder/chest press — 3 sets × 10 reps", "Rows — 3 sets × 12 reps", "Core work — 3 sets × 15 reps"] },
+        { day: "Fri", focus: "Cardio of Choice", type: "Cardio", duration: 30, time: "Evening", exercises: ["Jog, swim, dance, or bike — 30 minutes at a pace you enjoy"] },
+        { day: "Sat", focus: "Fun Activity / Sports", type: "Sports", duration: 45, time: "Afternoon", exercises: ["Pickup game, hike, or class — 45 minutes"] },
+        { day: "Sun", focus: "Rest", type: "Rest", duration: 0, time: "—", exercises: [] },
+      ],
+      principles: [
+        "Aim for a mix of protein, whole grains, fruits, and vegetables daily",
+        "Cook at home more often than not for better portion control",
+        "Stay hydrated throughout the day",
+        "Allow yourself treats in moderation — consistency matters more than perfection",
+      ],
+      meals: {
+        Breakfast: ["Whole-grain cereal with milk and fruit", "Smoothie with spinach, fruit, and yogurt"],
+        Lunch: ["Mixed grain bowl with chickpeas and vegetables", "Sandwich with lean turkey and a side salad"],
+        Dinner: ["Grilled chicken with roasted vegetables", "Vegetable stir-fry with tofu or shrimp"],
+        Snacks: ["Mixed nuts", "Greek yogurt with honey"],
+      },
+    },
+  };
+
+  var GOAL_ORDER = ["lose_weight", "build_muscle", "endurance", "general"];
+  var DAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+  var STORAGE_KEY = "fitness-tracker-data";
+  var idCounter = 1;
+  function newId(prefix) { return prefix + "-" + Date.now() + "-" + (idCounter++); }
+  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function blankWeightForm() { return { date: todayStr(), weight: "" }; }
+  function blankWorkoutForm() { return { date: todayStr(), type: "Strength", duration: "", notes: "" }; }
+  function fmtDate(iso) {
+    var d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  function MiniChart(props) {
+    var data = props.data;
+    var w = 560, h = 160, pad = 28;
+    if (data.length < 2) return null;
+    var weights = data.map(function (d) { return d.weight; });
+    var min = Math.min.apply(null, weights);
+    var max = Math.max.apply(null, weights);
+    if (min === max) { min -= 1; max += 1; }
+    var stepX = (w - pad * 2) / (data.length - 1);
+    var points = data.map(function (d, i) {
+      var x = pad + i * stepX;
+      var y = h - pad - ((d.weight - min) / (max - min)) * (h - pad * 2);
+      return { x: x, y: y };
+    });
+    var pathD = points.map(function (p, i) { return (i === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1); }).join(" ");
+    var labelEvery = Math.ceil(data.length / 5);
+    return e("svg", { viewBox: "0 0 " + w + " " + h, style: { width: "100%", height: 160 } },
+      [0.25, 0.5, 0.75].map(function (f, i) {
+        var y = pad + f * (h - pad * 2);
+        return e("line", { key: "grid" + i, x1: pad, x2: w - pad, y1: y, y2: y, stroke: "#ece7da", strokeWidth: 1 });
+      }),
+      e("path", { d: pathD, fill: "none", stroke: "#c25b3f", strokeWidth: 2.5 }),
+      points.map(function (p, i) { return e("circle", { key: "pt" + i, cx: p.x, cy: p.y, r: 3, fill: "#c25b3f" }); }),
+      data.map(function (d, i) {
+        if (i % labelEvery !== 0 && i !== data.length - 1) return null;
+        return e("text", { key: "lbl" + i, x: points[i].x, y: h - 6, fontSize: 9, fill: "#8a8478", textAnchor: "middle" }, fmtDate(d.rawDate));
+      })
+    );
+  }
+
+  function FitnessTracker() {
+    var unitState = useState("lb"); var unit = unitState[0], setUnit = unitState[1];
+    var goalState = useState(""); var goalWeight = goalState[0], setGoalWeight = goalState[1];
+    var fitGoalState = useState("general"); var fitnessGoal = fitGoalState[0], setFitnessGoal = fitGoalState[1];
+    var weightState = useState([]); var weightEntries = weightState[0], setWeightEntries = weightState[1];
+    var workoutState = useState([]); var workouts = workoutState[0], setWorkouts = workoutState[1];
+    var weightFormState = useState(blankWeightForm()); var weightForm = weightFormState[0], setWeightForm = weightFormState[1];
+    var workoutFormState = useState(blankWorkoutForm()); var workoutForm = workoutFormState[0], setWorkoutForm = workoutFormState[1];
+    var showFormState = useState(false); var showWorkoutForm = showFormState[0], setShowWorkoutForm = showFormState[1];
+    var loadedState = useState(false); var loaded = loadedState[0], setLoaded = loadedState[1];
+    var savedState = useState(false); var savedNote = savedState[0], setSavedNote = savedState[1];
+    var weekAddedState = useState(false); var weekAddedNote = weekAddedState[0], setWeekAddedNote = weekAddedState[1];
+
+    useEffect(function () {
+      storage.get(STORAGE_KEY).then(function (res) {
+        if (res && res.value) {
+          var data = JSON.parse(res.value);
+          if (data.unit) setUnit(data.unit);
+          if (typeof data.goalWeight === "string") setGoalWeight(data.goalWeight);
+          if (typeof data.fitnessGoal === "string") setFitnessGoal(data.fitnessGoal);
+          if (Array.isArray(data.weightEntries)) setWeightEntries(data.weightEntries);
+          if (Array.isArray(data.workouts)) setWorkouts(data.workouts);
+        }
+      }).catch(function () {}).then(function () { setLoaded(true); });
+    }, []);
+
+    useEffect(function () {
+      if (!loaded) return;
+      var t = setTimeout(function () {
+        storage.set(STORAGE_KEY, JSON.stringify({ unit: unit, goalWeight: goalWeight, fitnessGoal: fitnessGoal, weightEntries: weightEntries, workouts: workouts }))
+          .then(function () { setSavedNote(true); setTimeout(function () { setSavedNote(false); }, 900); })
+          .catch(function () {});
+      }, 400);
+      return function () { clearTimeout(t); };
+    }, [unit, goalWeight, fitnessGoal, weightEntries, workouts, loaded]);
+
+    var sortedWeights = weightEntries.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var latest = sortedWeights[sortedWeights.length - 1];
+    var starting = sortedWeights[0];
+    var totalChange = starting && latest ? starting.weight - latest.weight : 0;
+    var goalNum = parseFloat(goalWeight);
+    var hasGoal = isFinite(goalNum) && goalNum > 0;
+    var progressPct = null;
+    if (hasGoal && starting && latest && starting.weight !== goalNum) {
+      progressPct = Math.max(0, Math.min(100, ((starting.weight - latest.weight) / (starting.weight - goalNum)) * 100));
+    }
+
+    function addWeightEntry() {
+      var w = parseFloat(weightForm.weight);
+      if (!isFinite(w) || w <= 0 || !weightForm.date) return;
+      setWeightEntries(function (prev) {
+        var withoutSameDay = prev.filter(function (en) { return en.date !== weightForm.date; });
+        return withoutSameDay.concat([{ id: newId("w"), date: weightForm.date, weight: w }]);
+      });
+      setWeightForm(blankWeightForm());
+    }
+    function removeWeightEntry(id) { setWeightEntries(function (prev) { return prev.filter(function (en) { return en.id !== id; }); }); }
+
+    function addWorkout() {
+      if (!workoutForm.date) return;
+      setWorkouts(function (prev) { return prev.concat([{ id: newId("wk"), date: workoutForm.date, type: workoutForm.type, duration: workoutForm.duration, notes: workoutForm.notes }]); });
+      setWorkoutForm(blankWorkoutForm());
+      setShowWorkoutForm(false);
+    }
+    function removeWorkout(id) { setWorkouts(function (prev) { return prev.filter(function (w) { return w.id !== id; }); }); }
+
+    function addPlanToWeek() {
+      var plan = GOALS[fitnessGoal];
+      var today = new Date();
+      var newEntries = [];
+      plan.schedule.forEach(function (item) {
+        if (item.type === "Rest") return;
+        var target = DAY_INDEX[item.day];
+        var diff = (target - today.getDay() + 7) % 7;
+        var d = new Date(today);
+        d.setDate(today.getDate() + diff);
+        var dateStr = d.toISOString().slice(0, 10);
+        var exJoined = (item.exercises && item.exercises.length) ? item.exercises.join("; ") : "";
+        var noteParts = "Planned: " + item.focus + (exJoined ? " — " + exJoined : "") + (item.time && item.time !== "—" ? " (" + item.time + ")" : "");
+        newEntries.push({ id: newId("wk"), date: dateStr, type: item.type, duration: String(item.duration), notes: noteParts });
+      });
+      setWorkouts(function (prev) { return prev.concat(newEntries); });
+      setWeekAddedNote(true);
+      setTimeout(function () { setWeekAddedNote(false); }, 1800);
+    }
+
+    var oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    var oneWeekAgoStr = oneWeekAgo.toISOString().slice(0, 10);
+    var thisWeekWorkouts = workouts.filter(function (w) { return w.date >= oneWeekAgoStr; });
+    var thisWeekMinutes = thisWeekWorkouts.reduce(function (sum, w) { return sum + (parseFloat(w.duration) || 0); }, 0);
+
+    var chartData = sortedWeights.map(function (en) { return { rawDate: en.date, weight: en.weight }; });
+    var sortedWorkoutsDesc = workouts.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+
+    if (!loaded) {
+      return e("div", { style: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" } },
+        e("span", { style: { color: "#9a9488", fontSize: 14 } }, "loading…"));
+    }
+
+    var unitToggle = e("div", { style: { display: "flex", borderRadius: 999, overflow: "hidden", border: "1px solid #ddd7c8" } },
+      ["lb", "kg"].map(function (u) {
+        return e("button", { key: u, onClick: function () { setUnit(u); },
+          style: { fontSize: 12, fontWeight: 600, padding: "6px 12px", border: "none", background: unit === u ? "#1e2b23" : "#fff", color: unit === u ? "#f7f5f0" : "#8a8478" } }, u);
+      })
+    );
+    var header = e("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, padding: "0 4px" } },
+      e("div", null,
+        e("div", { style: { fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase", fontWeight: 600, color: "#c25b3f" } }, "Progress Tracker"),
+        e("h1", { className: "display", style: { fontSize: 36, color: "#1e2b23", margin: 0 } }, "Get Moving")
+      ),
+      unitToggle
+    );
+
+    // ---- goal picker ----
+    var goalPicker = e("div", { style: { borderRadius: 12, padding: 16, marginBottom: 16, background: "#fff", border: "1px solid #ece7da" } },
+      e("div", { style: { fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478", marginBottom: 10 } }, "What are you working toward?"),
+      e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
+        GOAL_ORDER.map(function (key) {
+          var active = fitnessGoal === key;
+          return e("button", {
+            key: key, onClick: function () { setFitnessGoal(key); },
+            style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 500, padding: "8px 12px", borderRadius: 8,
+              background: active ? "#1e2b23" : "#f7f5f0", color: active ? "#f7f5f0" : "#1e2b23", border: "1px solid " + (active ? "#1e2b23" : "#ece7da") },
+          }, GOALS[key].emoji + " " + GOALS[key].label);
+        })
+      )
+    );
+
+    // ---- weekly schedule ----
+    var scheduleRows = GOALS[fitnessGoal].schedule.map(function (item) {
+      var meta = WORKOUT_TYPES.filter(function (t) { return t.label === item.type; })[0];
+      var topLine = e("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+        e("span", { style: { fontSize: 12, fontWeight: 600, width: 32, flexShrink: 0, color: "#8a8478" } }, item.day),
+        e("span", { style: { fontSize: 16, flexShrink: 0 } }, item.type === "Rest" ? "😴" : (meta ? meta.emoji : "✨")),
+        e("span", { style: { fontSize: 14, flex: 1, fontWeight: 500, color: "#1e2b23" } }, item.focus),
+        item.duration > 0 ? e("span", { style: { fontSize: 12, flexShrink: 0, color: "#9a9488" } }, item.duration + " min") : null
+      );
+      var exLine = (item.exercises && item.exercises.length > 0)
+        ? e("ul", { style: { listStyle: "none", padding: 0, margin: "4px 0 0 42px", display: "flex", flexDirection: "column", gap: 2 } },
+            item.exercises.map(function (ex, i) { return e("li", { key: i, style: { fontSize: 12, color: "#5c5648" } }, ex); }))
+        : null;
+      var timeLine = (item.time && item.time !== "—") ? e("div", { style: { fontSize: 12, marginTop: 2, marginLeft: 42, fontWeight: 600, color: "#c25b3f" } }, "🕐 " + item.time) : null;
+      return e("div", { key: item.day, style: { padding: "6px 0", borderBottom: "1px solid #f2efe6" } }, topLine, exLine, timeLine);
+    });
+    var scheduleCard = e("div", { style: { borderRadius: 12, padding: 16, marginBottom: 16, background: "#fff", border: "1px solid #ece7da" } },
+      e("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 } },
+        e("div", { style: { fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478" } }, "Weekly schedule · " + GOALS[fitnessGoal].label),
+        e("button", { onClick: addPlanToWeek, style: { fontSize: 12, fontWeight: 600, padding: "5px 10px", borderRadius: 999, background: "#c25b3f", color: "#fff", border: "none" } }, weekAddedNote ? "Added ✓" : "Add to log")
+      ),
+      e("div", null, scheduleRows)
+    );
+
+    // ---- eating plan ----
+    var principlesList = e("ul", { style: { listStyle: "none", padding: 0, margin: "0 0 12px 0", display: "flex", flexDirection: "column", gap: 6 } },
+      GOALS[fitnessGoal].principles.map(function (p, i) {
+        return e("li", { key: i, style: { fontSize: 14, display: "flex", alignItems: "flex-start", gap: 8, color: "#1e2b23" } },
+          e("span", { style: { color: "#4a7c59" } }, "•"), e("span", null, p));
+      })
+    );
+    var mealGrid = e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
+      Object.keys(GOALS[fitnessGoal].meals).map(function (mealType) {
+        var ideas = GOALS[fitnessGoal].meals[mealType];
+        return e("div", { key: mealType, style: { borderRadius: 8, padding: 10, background: "#f7f5f0" } },
+          e("div", { style: { fontSize: 10, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#c25b3f", marginBottom: 4 } }, mealType),
+          ideas.map(function (idea, i) { return e("div", { key: i, style: { fontSize: 12, lineHeight: 1.4, marginBottom: 2, color: "#5c5648" } }, idea); })
+        );
+      })
+    );
+    var eatingCard = e("div", { style: { borderRadius: 12, padding: 16, marginBottom: 16, background: "#fff", border: "1px solid #ece7da" } },
+      e("div", { style: { fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478", marginBottom: 10 } }, "Eating guidance · " + GOALS[fitnessGoal].label),
+      principlesList,
+      mealGrid,
+      e("p", { style: { fontSize: 11, marginTop: 12, color: "#9a9488" } }, "General guidance, not personalized nutrition advice — adjust to your needs, or check with a doctor or dietitian for specific targets.")
+    );
+
+    function statCard(label, value, unitLabel, color) {
+      return e("div", { style: { borderRadius: 12, padding: 14, background: "#fff", border: "1px solid #ece7da" } },
+        e("div", { style: { fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600, color: "#8a8478", marginBottom: 4 } }, label),
+        e("div", { className: "display", style: { fontSize: 24, color: color || "#1e2b23" } },
+          value, e("span", { style: { fontSize: 14, marginLeft: 2, color: "#8a8478" } }, unitLabel))
+      );
+    }
+    var statsRow = e("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 16 } },
+      statCard("Current", latest ? latest.weight : "—", latest ? unit : ""),
+      statCard("Lost", starting && latest ? Math.abs(totalChange).toFixed(1) : "—", starting && latest ? unit : "", totalChange > 0 ? "#4a7c59" : "#1e2b23"),
+      statCard("This Week", thisWeekWorkouts.length, "wo")
+    );
+
+    var chartCard = chartData.length > 1
+      ? e("div", { style: { borderRadius: 12, padding: 16, marginBottom: 16, background: "#fff", border: "1px solid #ece7da" } },
+          e("div", { style: { fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478", marginBottom: 8 } }, "Weight over time"),
+          e(MiniChart, { data: chartData })
+        )
+      : null;
+
+    var goalWeightCard = e("div", { style: { borderRadius: 12, padding: 16, marginBottom: 16, background: "#fff", border: "1px solid #ece7da" } },
+      e("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 8, fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478" } }, "🎯 Goal weight (" + unit + ")"),
+      e("input", { className: "plain-input display", style: { fontSize: 20 }, placeholder: "Set a goal (optional)", value: goalWeight, onChange: function (ev) { setGoalWeight(ev.target.value); }, inputMode: "decimal" }),
+      progressPct !== null ? e("div", { style: { marginTop: 8 } },
+        e("div", { style: { width: "100%", height: 8, borderRadius: 999, overflow: "hidden", background: "#ece7da" } },
+          e("div", { style: { width: progressPct + "%", height: "100%", background: "#4a7c59", transition: "width 0.3s" } })
+        ),
+        e("div", { style: { fontSize: 12, marginTop: 4, color: "#8a8478" } }, progressPct.toFixed(0) + "% of the way to your goal")
+      ) : null
+    );
+
+    var weightListItems = sortedWeights.slice().reverse().map(function (en) {
+      return e("div", { key: en.id, style: { display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 14, padding: "4px 0" } },
+        e("span", { style: { color: "#8a8478" } }, fmtDate(en.date)),
+        e("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+          e("span", { style: { fontWeight: 600, color: "#1e2b23" } }, en.weight + " " + unit),
+          e("button", { onClick: function () { removeWeightEntry(en.id); }, style: { background: "none", border: "none", color: "#c25b3f" } }, "✕")
+        )
+      );
+    });
+    var weightCard = e("div", { style: { borderRadius: 12, padding: 16, marginBottom: 16, background: "#fff", border: "1px solid #ece7da" } },
+      e("div", { style: { fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478", marginBottom: 10 } }, "Log weight"),
+      e("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+        e("input", { type: "date", className: "plain-select", style: { flex: 1, fontSize: 13 }, value: weightForm.date, onChange: function (ev) { setWeightForm(Object.assign({}, weightForm, { date: ev.target.value })); } }),
+        e("input", { className: "plain-select", style: { width: 90, fontSize: 13, textAlign: "right" }, placeholder: unit, value: weightForm.weight, onChange: function (ev) { setWeightForm(Object.assign({}, weightForm, { weight: ev.target.value })); }, inputMode: "decimal" }),
+        e("button", { onClick: addWeightEntry, style: { padding: 10, borderRadius: 8, background: "#1e2b23", color: "#f7f5f0", border: "none", flexShrink: 0 } }, "+")
+      ),
+      weightListItems.length > 0 ? e("div", { style: { marginTop: 12, display: "flex", flexDirection: "column", gap: 4, maxHeight: 160, overflowY: "auto" } }, weightListItems) : null
+    );
+
+    var workoutFormEl = showWorkoutForm ? e("div", { style: { marginBottom: 12, padding: 12, borderRadius: 10, background: "#f7f5f0", display: "flex", flexDirection: "column", gap: 8 } },
+      e("div", { style: { display: "flex", gap: 8 } },
+        e("input", { type: "date", className: "plain-select", style: { flex: 1, fontSize: 13 }, value: workoutForm.date, onChange: function (ev) { setWorkoutForm(Object.assign({}, workoutForm, { date: ev.target.value })); } }),
+        e("select", { className: "plain-select", style: { fontSize: 13 }, value: workoutForm.type, onChange: function (ev) { setWorkoutForm(Object.assign({}, workoutForm, { type: ev.target.value })); } },
+          WORKOUT_TYPES.map(function (t) { return e("option", { key: t.label, value: t.label }, t.emoji + " " + t.label); }))
+      ),
+      e("div", { style: { display: "flex", gap: 8 } },
+        e("input", { className: "plain-select", style: { width: 100, fontSize: 13 }, placeholder: "minutes", value: workoutForm.duration, onChange: function (ev) { setWorkoutForm(Object.assign({}, workoutForm, { duration: ev.target.value })); }, inputMode: "numeric" }),
+        e("input", { className: "plain-select", style: { flex: 1, fontSize: 13 }, placeholder: "notes (optional)", value: workoutForm.notes, onChange: function (ev) { setWorkoutForm(Object.assign({}, workoutForm, { notes: ev.target.value })); } })
+      ),
+      e("button", { onClick: addWorkout, style: { padding: "8px 0", borderRadius: 8, background: "#1e2b23", color: "#f7f5f0", border: "none", fontSize: 14, fontWeight: 600 } }, "Save workout")
+    ) : null;
+
+    var workoutListItems = sortedWorkoutsDesc.length === 0
+      ? e("div", { style: { fontSize: 14, textAlign: "center", padding: "16px 0", color: "#9a9488" } }, "No workouts logged yet.")
+      : e("div", { style: { display: "flex", flexDirection: "column", gap: 6, maxHeight: 220, overflowY: "auto" } },
+          sortedWorkoutsDesc.map(function (w) {
+            var meta = WORKOUT_TYPES.filter(function (t) { return t.label === w.type; })[0] || WORKOUT_TYPES[WORKOUT_TYPES.length - 1];
+            return e("div", { key: w.id, style: { display: "flex", alignItems: "center", gap: 10, padding: "6px 0" } },
+              e("span", { style: { fontSize: 18 } }, meta.emoji),
+              e("div", { style: { flex: 1, minWidth: 0 } },
+                e("div", { style: { fontSize: 14, fontWeight: 500, color: "#1e2b23" } }, w.type + (w.duration ? " · " + w.duration + " min" : "")),
+                w.notes ? e("div", { style: { fontSize: 12, color: "#9a9488", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, w.notes) : null
+              ),
+              e("span", { style: { fontSize: 12, color: "#9a9488", flexShrink: 0 } }, fmtDate(w.date)),
+              e("button", { onClick: function () { removeWorkout(w.id); }, style: { background: "none", border: "none", color: "#c25b3f", flexShrink: 0 } }, "✕")
+            );
+          })
+        );
+
+    var workoutCard = e("div", { style: { borderRadius: 12, padding: 16, background: "#fff", border: "1px solid #ece7da" } },
+      e("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 } },
+        e("div", { style: { fontSize: 11, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", color: "#8a8478" } }, "🏋 Workouts" + (thisWeekMinutes > 0 ? " · " + thisWeekMinutes + " min this week" : "")),
+        e("button", { onClick: function () { setShowWorkoutForm(!showWorkoutForm); }, style: { fontSize: 12, fontWeight: 600, padding: "5px 10px", borderRadius: 999, background: "#c25b3f", color: "#fff", border: "none" } }, "+ Add")
+      ),
+      workoutFormEl,
+      workoutListItems
+    );
+
+    var footer = e("div", { style: { marginTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px" } },
+      e("p", { style: { fontSize: 12, color: "#9a9488", margin: 0 } }, "Log a weight and your workouts as you go — saved right here on this device."),
+      e("span", { style: { fontSize: 10, fontWeight: 600, color: "#4a7c59", opacity: savedNote ? 1 : 0, transition: "opacity 0.3s" } }, "saved")
+    );
+
+    return e("div", { style: { minHeight: "100vh", width: "100%", display: "flex", justifyContent: "center", padding: 16 } },
+      e("div", { style: { width: "100%", maxWidth: 576 } }, header, goalPicker, scheduleCard, eatingCard, statsRow, chartCard, goalWeightCard, weightCard, workoutCard, footer)
+    );
+  }
+
+  try {
+    var rootEl = document.getElementById("root");
+    var root = ReactDOM.createRoot(rootEl);
+    root.render(e(FitnessTracker));
+  } catch (err) {
+    document.getElementById("root").innerHTML = '<div id="fallback">Something went wrong starting the app: ' + (err && err.message ? err.message : String(err)) + '</div>';
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>
