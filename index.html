@@ -154,9 +154,33 @@
         Snacks: ["Mixed nuts", "Greek yogurt with honey"],
       },
     },
+    hyrox: {
+      label: "Hyrox Training", emoji: "🏆",
+      schedule: [
+        { day: "Mon", focus: "Station Practice", type: "Cardio", duration: 45, time: "Morning or early evening", exercises: ["SkiErg — 1000m at race pace", "Sled push — 4 sets × 25m, heavy", "Burpee broad jumps — 3 sets × 15 reps", "Rowing — 500m at race pace"] },
+        { day: "Tue", focus: "Run Intervals + Strength", type: "Strength", duration: 45, time: "Morning", exercises: ["Run intervals — 5 × 400m, 2 min rest between", "Front squats — 3 sets × 10 reps", "Pull-ups — 3 sets × 8 reps"] },
+        { day: "Wed", focus: "Tempo Run", type: "Cardio", duration: 40, time: "Evening", exercises: ["Run — 40 minutes at a comfortably-hard tempo pace"] },
+        { day: "Thu", focus: "Station Practice", type: "Strength", duration: 45, time: "Morning or early evening", exercises: ["Farmers carry — 4 sets × 50m, heavy", "Sandbag lunges — 3 sets × 20 reps per leg", "Wall balls — 3 sets × 15 reps", "Rowing — 500m"] },
+        { day: "Fri", focus: "Full-Body Strength", type: "Strength", duration: 50, time: "Morning or early evening", exercises: ["Squats — 4 sets × 8 reps", "Deadlifts — 3 sets × 8 reps", "Pull-ups — 3 sets × 8 reps", "Core work — 3 sets × 20 reps"] },
+        { day: "Sat", focus: "Race Simulation", type: "Cardio", duration: 60, time: "Weekend morning", exercises: ["1km run + one station, repeat 6–8 rounds at race effort"] },
+        { day: "Sun", focus: "Rest", type: "Rest", duration: 0, time: "—", exercises: [] },
+      ],
+      principles: [
+        "Balance carbs for both endurance and strength — this is a hybrid sport",
+        "Include protein at every meal to support recovery from mixed training",
+        "Fuel up before long simulation days and refuel well afterward",
+        "Stay on top of hydration and electrolytes given the high training volume",
+      ],
+      meals: {
+        Breakfast: ["Oatmeal with protein powder and banana", "Eggs with whole-grain toast and avocado"],
+        Lunch: ["Chicken, rice, and roasted vegetables", "Turkey wrap with a side of fruit"],
+        Dinner: ["Salmon with quinoa and greens", "Lean beef with sweet potato and broccoli"],
+        Snacks: ["Greek yogurt with granola", "Protein shake with a banana"],
+      },
+    },
   };
 
-  var GOAL_ORDER = ["lose_weight", "build_muscle", "endurance", "general"];
+  var GOAL_ORDER = ["lose_weight", "build_muscle", "endurance", "general", "hyrox"];
   var DAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
   var STORAGE_KEY = "fitness-tracker-data";
